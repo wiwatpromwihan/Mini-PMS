@@ -1,3 +1,4 @@
+import { Housekeeping, MonthlyReport } from './Operations.tsx';
 import React, { useEffect, useState } from 'react';
 import './style.css';
 
@@ -67,7 +68,7 @@ export function App() {
   }
   const showForm = edit || (free && free.length > 0);
   return <main><header><strong>Mini PMS</strong><span>ระบบจัดการห้องพัก</span></header>
-    <nav>{['ค้นหาและจอง','รายการจอง','ห้องพัก'].map(p=><button key={p} disabled={busy} aria-pressed={page===p} onClick={()=>navigate(p)}>{p}</button>)}</nav>
+    <nav>{['ค้นหาและจอง','รายการจอง','ห้องพัก','คิวแม่บ้าน','รายงานรายเดือน'].map(p=><button key={p} disabled={busy} aria-pressed={page===p} onClick={()=>navigate(p)}>{p}</button>)}</nav>
     <p role="status">{message}</p><fieldset disabled={busy}><h1>{edit?'แก้ไขการจอง':page}</h1>
     {page==='ค้นหาและจอง' && <>
       <section><label>วันเช็คอิน<input type="date" value={from} disabled={edit?.status==='checked_in'} onChange={e=>{setFrom(e.target.value);setFree(null);}}/></label>
@@ -92,5 +93,7 @@ export function App() {
         await api('rooms/'+r.id,'PATCH',{number:data.get('number'),room_type:data.get('type')});await refresh();setMessage('บันทึกห้องแล้ว');
       });}}><label>เลขห้อง<input name="number" required pattern=".*\S.*" defaultValue={r.number}/></label>
       <label>ประเภท<select name="type" defaultValue={r.room_type}>{['Standard','Deluxe','Suite'].map(t=><option key={t}>{t}</option>)}</select></label><button>บันทึกห้อง</button></form></details>)}
+    {page==='คิวแม่บ้าน' && <Housekeeping/>}
+    {page==='รายงานรายเดือน' && <MonthlyReport/>}
     </fieldset></main>;
 }
