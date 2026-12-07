@@ -58,7 +58,7 @@ export function App() {
     <div className="app-shell">
       <aside className="sidebar" aria-label="เมนูหลัก">
         <div className="brand">
-          <div className="brand-name"><span className="brand-mark" aria-hidden="true">M</span><strong>Mini PMS</strong></div>
+          <div className="brand-name"><span className="brand-logo"><img src="/pms-logo.png" alt="" /></span><strong>Mini PMS</strong></div>
           <span>ระบบจัดการห้องพัก 30 ห้อง</span>
         </div>
 
@@ -85,7 +85,7 @@ export function App() {
       <div className="workspace">
         <header className="topbar">
           <div className="topbar-title">
-            <strong className="mobile-brand">Mini PMS</strong>
+            <div className="mobile-brand"><span className="brand-logo"><img src="/pms-logo.png" alt="" /></span><strong>Mini PMS</strong></div>
             <h1>{currentNav.label}</h1>
           </div>
         </header>

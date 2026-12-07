@@ -178,6 +178,9 @@ button:disabled {
 }
 
 .mobile-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
   font-size: 0.85rem;
   color: var(--primary);
   font-weight: 700;
@@ -1627,15 +1630,26 @@ button:disabled {
   gap: 0.7rem;
 }
 
-.brand .brand-mark {
-  display: grid;
+.brand-logo {
+  display: block;
   width: 2.25rem;
   aspect-ratio: 1;
-  place-items: center;
-  border-radius: 0.75rem;
-  background: var(--primary);
-  color: white;
-  font-weight: 700;
+  flex: none;
+  overflow: hidden;
+  border-radius: 0.55rem;
+  background: #000;
+}
+
+.brand-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.4);
+}
+
+.mobile-brand .brand-logo {
+  width: 1.6rem;
 }
 
 .new-booking-action {
