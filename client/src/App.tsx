@@ -1,3 +1,4 @@
+import { StayDates } from './StayDates.tsx';
 import { RoomGallery } from './RoomGallery.tsx';
 import { Housekeeping, MonthlyReport } from './Operations.tsx';
 import React, { useEffect, useState } from 'react';
@@ -79,8 +80,8 @@ export function App() {
     <nav>{['ค้นหาและจอง','รายการจอง','ห้องพัก','คิวแม่บ้าน','รายงานรายเดือน'].map(p=><button key={p} disabled={busy} aria-pressed={page===p} onClick={()=>navigate(p)}>{p}</button>)}</nav>
     <p role="status">{message}</p><fieldset disabled={busy}><h1>{edit?'แก้ไขการจอง':page}</h1>
     {page==='ค้นหาและจอง' && <>
-      <section><label>วันเช็คอิน<input type="date" value={from} disabled={edit?.status==='checked_in'} onChange={e=>{setFrom(e.target.value);setFree(null);}}/></label>
-      <label>วันเช็คเอาท์<input type="date" value={until} onChange={e=>{setUntil(e.target.value);setFree(null);}}/></label>
+      <section><StayDates from={from} until={until} extendAfter={edit?.status==='checked_in' ? edit.reserved_until : undefined}
+        onChange={(start,end)=>{setFrom(start);setUntil(end);setFree(null);}}/>
       {!edit && <button onClick={()=>run(async()=>{datesValid();setFree(await api<Room[]>('bookings/availability?from='+from+'&until='+until));})}>ค้นหาห้องว่าง</button>}</section>
       {free && <p>พบห้องว่าง {free.length} ห้อง</p>}
       {!edit && <RoomGallery rooms={free ?? rooms} onChoose={free ? chooseRoom : undefined}/>}

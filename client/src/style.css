@@ -40,3 +40,20 @@ button,input,select {min-height:44px}
 .room-choices {display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.8rem}
 .room-choices button:hover {border-color:var(--forest);background:#edf2ec}
 @media(max-width:700px){.room-gallery{grid-template-columns:minmax(0,1fr)}}
+
+.stay-dates {display:flex;gap:.5rem;flex-wrap:wrap}
+.stay-dates > button {text-align:left;background:white;color:var(--forest);padding:.5rem 1rem}
+.stay-dates strong {display:block;font-size:1.1rem}
+.calendar {width:min(47rem,95%);max-height:90dvh;border:1px solid var(--line);border-radius:1rem;padding:1.25rem;color:inherit;background:var(--paper)}
+.calendar::backdrop {background:#172d2759}
+.calendar button {background:white;color:var(--forest)}
+.calendar h2 {margin:0 0 .75rem;font-size:1.35rem}
+.month-nav,.calendar footer {display:flex;justify-content:space-between;gap:.5rem;align-items:center}
+.month-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.5rem}
+.days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;row-gap:.2rem}
+.days button {padding:0;border:0;background:transparent}
+.days .in-range {background:#dcebe4}
+.days button[aria-pressed=true],.calendar footer button:last-child {background:var(--forest);color:white}
+.calendar footer {margin-top:1rem}
+.calendar footer span {margin-right:auto}
+@media(max-width:650px){.month-pair{grid-template-columns:1fr}.month-pair>div:nth-child(2){display:none}}
