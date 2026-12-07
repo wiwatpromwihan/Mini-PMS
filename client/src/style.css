@@ -16,3 +16,27 @@ article button {margin-right:.5rem}
 summary {cursor:pointer} summary strong {font-size:1.2rem}
 [role=status]:not(:empty) {background:#e0eeee;padding:.6rem}
 :focus-visible {outline:3px solid #216fb0;outline-offset:2px}
+
+:root {
+  --paper:#fbfaf6;
+  --forest:#244e43;
+  --line:#d9d8ca;
+  --display:Georgia,serif;
+  background:var(--paper);
+  color:#23372f;
+}
+main {max-width:78rem}
+header {border-color:var(--forest);align-items:baseline}
+header strong {font:600 2.25rem/1.4 var(--display);color:var(--forest)}
+nav button {border-radius:2rem;padding-inline:1.15rem}
+nav button[aria-pressed=true], form button, section button {background:var(--forest)}
+button,input,select {min-height:44px}
+.room-gallery {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.3rem;margin-block:1.5rem}
+.room-category {padding:0 0 .85rem;border-color:var(--line)}
+.room-category img {width:100%;height:auto;display:block;aspect-ratio:16/9;object-fit:cover;border-radius:.4rem}
+.room-caption {display:flex;align-items:baseline;justify-content:space-between;gap:.5rem;flex-wrap:wrap;padding-top:.65rem}
+.room-caption h2 {font:normal clamp(1.7rem,3vw,2.6rem)/1.15 var(--display);margin:0}
+.room-caption span {font-variant-numeric:tabular-nums}
+.room-choices {display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.8rem}
+.room-choices button:hover {border-color:var(--forest);background:#edf2ec}
+@media(max-width:700px){.room-gallery{grid-template-columns:minmax(0,1fr)}}

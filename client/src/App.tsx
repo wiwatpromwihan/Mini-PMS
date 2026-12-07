@@ -1,3 +1,4 @@
+import { RoomGallery } from './RoomGallery.tsx';
 import { Housekeeping, MonthlyReport } from './Operations.tsx';
 import React, { useEffect, useState } from 'react';
 import './style.css';
@@ -66,6 +67,13 @@ export function App() {
     await api('bookings/'+b.id+'/status','PATCH',{status:next});
     await refresh(); setMessage('ห้อง '+b.room_number+' · '+labels[next]);
   }
+  const roomSelect = React.useRef<HTMLSelectElement>(null);
+  function chooseRoom(id:number) {
+    if (roomSelect.current) {
+      roomSelect.current.value = String(id);
+      roomSelect.current.focus();
+    }
+  }
   const showForm = edit || (free && free.length > 0);
   return <main><header><strong>Mini PMS</strong><span>ระบบจัดการห้องพัก</span></header>
     <nav>{['ค้นหาและจอง','รายการจอง','ห้องพัก','คิวแม่บ้าน','รายงานรายเดือน'].map(p=><button key={p} disabled={busy} aria-pressed={page===p} onClick={()=>navigate(p)}>{p}</button>)}</nav>
@@ -75,9 +83,10 @@ export function App() {
       <label>วันเช็คเอาท์<input type="date" value={until} onChange={e=>{setUntil(e.target.value);setFree(null);}}/></label>
       {!edit && <button onClick={()=>run(async()=>{datesValid();setFree(await api<Room[]>('bookings/availability?from='+from+'&until='+until));})}>ค้นหาห้องว่าง</button>}</section>
       {free && <p>พบห้องว่าง {free.length} ห้อง</p>}
+      {!edit && <RoomGallery rooms={free ?? rooms} onChoose={free ? chooseRoom : undefined}/>}
       {showForm ? <form key={edit?.id ?? 'new'} onSubmit={e=>{e.preventDefault();const form=e.currentTarget;void run(()=>save(form));}}>
         {edit?.status==='checked_in' ? <p>ขอพักต่อสำหรับ {edit.guest_name} ห้อง {edit.room_number}</p> : <>
-        <label>ห้องพัก<select required name="room_id" defaultValue={edit?.room_id}>{(edit?rooms:free ?? []).map(r=><option key={r.id} value={r.id}>{r.number} · {r.room_type} · {r.nightly_rate} บาท/คืน</option>)}</select></label>
+        <label>ห้องพัก<select ref={roomSelect} required name="room_id" defaultValue={edit?.room_id}>{(edit?rooms:free ?? []).map(r=><option key={r.id} value={r.id}>{r.number} · {r.room_type} · {r.nightly_rate} บาท/คืน</option>)}</select></label>
         <label>ชื่อแขก<input name="guest_name" required defaultValue={edit?.guest_name}/></label>
         <label>จำนวนผู้เข้าพัก<input name="guest_count" type="number" min="1" required defaultValue={edit?.guest_count ?? 1}/></label>
         <label>เบอร์โทรหรืออีเมล<input name="contact" defaultValue={edit?.contact ?? ''}/></label>
@@ -88,6 +97,7 @@ export function App() {
       {['confirmed','checked_in'].includes(b.status) && <button onClick={()=>{setEdit(b);setFrom(b.reserved_from);setUntil(b.reserved_until);setPage('ค้นหาและจอง');setMessage('');}}>{b.status==='confirmed'?'แก้ไข':'ขอพักต่อ'}</button>}
       {b.status==='confirmed' && <><button onClick={()=>run(()=>status(b,'checked_in'))}>เช็คอิน</button><button onClick={()=>run(()=>status(b,'cancelled'))}>ยกเลิกการจอง</button></>}
       {b.status==='checked_in' && <button onClick={()=>run(()=>status(b,'checked_out'))}>เช็คเอาท์</button>}</article>)}</>}
+    {page==='ห้องพัก' && <RoomGallery rooms={rooms}/>}
     {page==='ห้องพัก' && rooms.map(r=><details key={r.id}><summary><strong>{r.number}</strong> · {r.room_type} · {r.nightly_rate} บาท/คืน · {r.needs_cleaning?'◷ รอทำความสะอาด':bookings.some(b=>b.room_id===r.id && b.status==='checked_in')?'● มีแขกเข้าพัก':'✓ พร้อมเข้าพัก'}</summary>
       <form onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);void run(async()=>{
         await api('rooms/'+r.id,'PATCH',{number:data.get('number'),room_type:data.get('type')});await refresh();setMessage('บันทึกห้องแล้ว');
