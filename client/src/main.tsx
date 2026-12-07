@@ -1,7 +1,8 @@
+import { App } from "./App.tsx";
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 
 const root = document.getElementById('root');
 if (root) {
-  createRoot(root).render(<h1>ระบบจัดการห้องพักโรงแรม</h1>);
+  createRoot(root).render(<App/>);
 }
