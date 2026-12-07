@@ -5,6 +5,7 @@ import { roomRoutes } from "./rooms.ts";
 import express from 'express';
 
 const app = express();
+app.post('/api/bookings/import', express.json({ limit: '1mb' }));
 app.use(express.json());
 const db = openDatabase();
 app.use('/api', operationsRoutes(db));

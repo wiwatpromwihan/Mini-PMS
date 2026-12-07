@@ -8,7 +8,7 @@ test('รายงานข้ามปี นับวันกันห้อ�
   const db=new DatabaseSync(':memory:');
   try {
     db.exec(readFileSync(new URL('../server/schema.sql',import.meta.url),'utf8'));
-    db.exec("INSERT INTO rooms VALUES (205,'205','Deluxe',1800,0)");
+    db.exec("INSERT INTO rooms(id,number,room_type,nightly_rate,needs_cleaning) VALUES (205,'205','Deluxe',1800,0)");
     db.exec(`INSERT INTO bookings(room_id, guest_name, guest_count, reserved_from, reserved_until,
       actual_check_in, nightly_rate, status) VALUES (205,'guest',1,'2026-12-29','2027-01-04','2026-12-30',1800,'checked_in')`);
     const december=monthlyReport(db,'2026-12','2027-01-01');

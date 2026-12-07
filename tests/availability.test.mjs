@@ -19,7 +19,7 @@ for (const [name, start, end, status, excludeId, expected] of cases) {
     const db = new DatabaseSync(':memory:');
     try {
       db.exec(readFileSync(new URL('../server/schema.sql', import.meta.url), 'utf8'));
-      db.exec("INSERT INTO rooms VALUES (101,'101','Standard',1200,0),(102,'102','Standard',1200,0)");
+      db.exec("INSERT INTO rooms(id,number,room_type,nightly_rate,needs_cleaning) VALUES (101,'101','Standard',1200,0),(102,'102','Standard',1200,0)");
       const book = db.prepare(`
         INSERT INTO bookings (room_id, guest_name, guest_count, nightly_rate,
           reserved_from, reserved_until, status, actual_check_out)
@@ -34,3 +34,12 @@ for (const [name, start, end, status, excludeId, expected] of cases) {
     }
   });
 }
+
+test('เลขห้องที่ยาวไม่เท่ากันเรียงตามค่าตัวเลข', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(readFileSync(new URL('../server/schema.sql', import.meta.url), 'utf8'));
+    db.exec("INSERT INTO rooms(id,number,room_type,nightly_rate) VALUES (1,'1000','Standard',1200),(2,'99','Standard',1200)");
+    assert.deepEqual(availableRooms(db,'2026-12-01','2026-12-02').map(room => room.number), ['99','1000']);
+  } finally { db.close(); }
+});

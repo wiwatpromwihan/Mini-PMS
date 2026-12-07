@@ -12,6 +12,19 @@ test('รัน seed ซ้ำได้และคงข้อมูลห้�
     cpSync(new URL('../server/', import.meta.url), join(directory, 'server'), { recursive: true });
     const seed = () => execFileSync(process.execPath, ['server/seed.ts'], { cwd: directory });
     seed();
+    for (let i=0; i<2; i++) {
+      execFileSync(process.execPath, ['server/seed.ts','--demo'], {cwd: directory});
+    }
+    const demo = new DatabaseSync(join(directory,'data/demo.sqlite'));
+    try {
+      for (const table of ['users','guests','audit_logs','tax_invoices','folios','bookings']) {
+        assert.equal(demo.prepare('SELECT count(*) AS n FROM '+table).get().n,1);
+      }
+      assert.equal(demo.prepare('SELECT count(*) AS n FROM roles').get().n,5);
+      assert.deepEqual({...demo.prepare('SELECT count(*) AS n,sum(amount) AS balance FROM folio_transactions').get()},
+        {n:2,balance:0});
+      assert.deepEqual(demo.prepare('PRAGMA foreign_key_check').all(),[]);
+    } finally {demo.close();}
     const db = new DatabaseSync(join(directory, 'data/hotel.sqlite'));
     try {
       const rooms = db.prepare('SELECT * FROM rooms ORDER BY id').all();

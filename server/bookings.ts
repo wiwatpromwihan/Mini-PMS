@@ -1,6 +1,14 @@
 import { Router } from 'express';
 import type { DatabaseSync } from 'node:sqlite';
-import { availableRooms } from './availability.ts';
+import { availableRooms, overlappingStays } from './availability.ts';
+
+const conflictDateFormat = new Intl.DateTimeFormat('th-TH-u-ca-gregory', {
+  day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+});
+
+function conflictDate(value: unknown) {
+  return conflictDateFormat.format(new Date(String(value) + 'T00:00:00Z'));
+}
 
 class BookingError extends Error {
   status: number;
@@ -41,7 +49,7 @@ function transaction<T>(db: DatabaseSync, work: () => T) {
   }
 }
 
-const editable = ['guest_name', 'contact', 'guest_count', 'notes', 'room_id', 'reserved_from', 'reserved_until'];
+const editable = ['guest_name', 'contact', 'guest_count', 'notes', 'room_id', 'reserved_from', 'reserved_until', 'channel'];
 const details = `SELECT bookings.*, rooms.number AS room_number,
   CASE WHEN status = 'cancelled' THEN 0 ELSE bookings.nightly_rate * CAST(
     julianday(COALESCE(actual_check_out, reserved_until)) - julianday(reserved_from) AS INTEGER)
@@ -70,7 +78,7 @@ export function bookingRoutes(db: DatabaseSync, today = () =>
     if (old && !['confirmed', 'checked_in'].includes(String(old.status))) {
       throw new BookingError(409, 'การจองสิ้นสุดแล้ว');
     }
-    requireFields(body, old?.status === 'checked_in' ? ['reserved_until'] : editable);
+    requireFields(body, old?.status === 'checked_in' ? ['reserved_until'] : old ? editable : [...editable, 'guest_id']);
     const data = { ...old, ...body };
     const { guest_name, guest_count, room_id, reserved_from, reserved_until, contact, notes } = data;
     checkDates(reserved_from, reserved_until);
@@ -82,22 +90,66 @@ export function bookingRoutes(db: DatabaseSync, today = () =>
         (contact != null && typeof contact !== 'string') || (notes != null && typeof notes !== 'string')) {
       throw new BookingError(400, 'กรุณาตรวจชื่อแขก จำนวนผู้เข้าพัก ห้อง และข้อมูลติดต่อ');
     }
-    const room = db.prepare('SELECT nightly_rate FROM rooms WHERE id = ?').get(room_id);
+    const channel = data.channel === undefined ? 'Walk-in' : data.channel;
+    if (typeof channel !== 'string' || !['Walk-in','Direct','Agoda','Booking.com','Trip.com','Line OA','Corporate'].includes(channel)) {
+      throw new BookingError(400, 'ช่องทางการจองไม่ถูกต้อง');
+    }
+    const room = db.prepare('SELECT number, nightly_rate FROM rooms WHERE id = ?').get(room_id);
     if (!room) throw new BookingError(400, 'ไม่มีห้องนี้');
-    const free = availableRooms(db, String(reserved_from), String(reserved_until), old ? Number(old.id) : null);
-    if (!free.some(room => room.id === room_id)) throw new BookingError(409, 'ห้องมีการจองซ้อนในช่วงนี้');
+    const conflicts = overlappingStays(db, room_id, String(reserved_from), String(reserved_until), old ? Number(old.id) : null);
+    if (conflicts.length) {
+      const ranges = conflicts.map(({ check_in, check_out }) =>
+        `เช็คอิน ${conflictDate(check_in)} – เช็คเอาท์ ${conflictDate(check_out)}`);
+      throw new BookingError(409, `ห้อง ${room.number} มีการจองเดิมที่ทับช่วงที่เลือก: ${ranges.join(' / ')}`);
+    }
     const rate = old?.room_id === room_id ? old.nightly_rate : room.nightly_rate;
     const values = [guest_name.trim(), guest_count, room_id, String(reserved_from), String(reserved_until),
-      contact ?? null, notes ?? null, rate];
+      contact ?? null, notes ?? null, rate, channel];
     if (id) {
       db.prepare(`UPDATE bookings SET guest_name=?, guest_count=?, room_id=?, reserved_from=?,
-        reserved_until=?, contact=?, notes=?, nightly_rate=? WHERE id=?`).run(...values, id);
+        reserved_until=?, contact=?, notes=?, nightly_rate=?, channel=? WHERE id=?`).run(...values, id);
       return find(id);
     }
+    let guestId = body.guest_id;
+    if (guestId == null) {
+      const parts = (contact ?? '').split(' / ').map(value => value.trim()).filter(Boolean);
+      guestId = db.prepare('INSERT INTO guests(full_name,phone,email) VALUES(?,?,?)').run(
+        guest_name.trim(), parts.find(value => !value.includes('@')) ?? null,
+        parts.find(value => value.includes('@')) ?? null
+      ).lastInsertRowid;
+    } else if (typeof guestId !== 'number' || !Number.isSafeInteger(guestId) ||
+               !db.prepare('SELECT id FROM guests WHERE id=?').get(guestId)) {
+      throw new BookingError(400, 'ไม่พบแขกที่ระบุ');
+    }
     const result = db.prepare(`INSERT INTO bookings (guest_name,guest_count,room_id,reserved_from,
-      reserved_until,contact,notes,nightly_rate,status) VALUES (?,?,?,?,?,?,?,?,'confirmed')`).run(...values);
+      reserved_until,contact,notes,nightly_rate,channel,guest_id,status) VALUES (?,?,?,?,?,?,?,?,?,?,'confirmed')`).run(...values, Number(guestId));
     return find(result.lastInsertRowid);
   }
+
+  router.post('/import', (req, res) => {
+    const rows: unknown = req.body?.rows;
+    if (!Array.isArray(rows) || rows.length === 0 || rows.length > 1000) {
+      return res.status(400).json({ error: 'กรุณาส่งรายการจอง 1–1,000 แถว' });
+    }
+    const findRoom = db.prepare('SELECT id FROM rooms WHERE number = ?');
+    const result = transaction(db, () => rows.map((row: unknown) => {
+      try {
+        requireFields(row, ['guest_name', 'room_number', 'reserved_from', 'reserved_until', 'guest_count']);
+        const { room_number, ...booking } = row as Record<string, unknown>;
+        if (typeof room_number !== 'string' || !room_number.trim()) {
+          throw new BookingError(400, 'กรุณากรอกเลขห้อง');
+        }
+        const room = findRoom.get(room_number.trim());
+        if (!room) throw new BookingError(400, `ไม่พบห้อง ${room_number}`);
+        save({ ...booking, room_id: room.id });
+        return { saved: true };
+      } catch (error) {
+        if (!(error instanceof BookingError)) throw error;
+        return { saved: false, error: error.message };
+      }
+    }));
+    res.json(result);
+  });
 
   router.post('/', (req, res) => res.status(201).json(transaction(db, () => save(req.body))));
   router.patch('/:id', (req, res) => res.json(transaction(db, () => save(req.body, req.params.id))));
@@ -121,9 +173,6 @@ export function bookingRoutes(db: DatabaseSync, today = () =>
         db.prepare("UPDATE bookings SET status='checked_in', actual_check_in=? WHERE id=?").run(day, id);
       } else if (booking.status === 'checked_in' && status === 'checked_out') {
         if (day <= String(booking.actual_check_in)) throw new BookingError(409, 'วันออกต้องหลังวันเข้าจริง');
-        if (day > String(booking.reserved_until) &&
-            !availableRooms(db, String(booking.reserved_until), day, Number(id)).some(r => r.id === booking.room_id))
-          throw new BookingError(409, 'วันออกจริงซ้อนกับการจองอื่น');
         db.prepare("UPDATE bookings SET status='checked_out', actual_check_out=? WHERE id=?").run(day, id);
         db.prepare('UPDATE rooms SET needs_cleaning=1 WHERE id=?').run(booking.room_id);
       } else {
