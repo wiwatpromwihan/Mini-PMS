@@ -6,7 +6,10 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
   });
   if (!response.ok) {
     const detail = await response.json().catch(() => ({}));
-    throw new Error(detail.error || 'ติดต่อระบบไม่สำเร็จ กรุณาลองอีกครั้ง');
+    if (detail.error) throw new Error(detail.error);
+    if (response.status === 413) throw new Error('ไฟล์มีขนาดใหญ่เกินกว่าที่ระบบรองรับ');
+    if (response.status === 404) throw new Error('ไม่พบปลายทาง API (กรุณารีสตาร์ทเซิร์ฟเวอร์ npm run server)');
+    throw new Error('ติดต่อระบบไม่สำเร็จ กรุณาลองอีกครั้ง');
   }
   return response.json();
 }

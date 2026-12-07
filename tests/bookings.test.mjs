@@ -112,8 +112,8 @@ test('นำเข้า Excel 400 รายการ บันทึกแถ�
     const buffer = await writeBookings(bookings);
     await exported.xlsx.load(buffer);
     assert.equal(exported.getWorksheet('2026-12').actualRowCount, 3);
-    assert.equal(exported.getWorksheet('2026-12').getCell('F1').text, 'วันที่สร้างการจอง');
-    assert.match(exported.getWorksheet('2026-12').getCell('F2').text, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(exported.getWorksheet('2026-12').getCell('I1').text, 'วันที่สร้างการจอง');
+    assert.match(exported.getWorksheet('2026-12').getCell('I2').text, /^\d{4}-\d{2}-\d{2}$/);
     assert.equal((await readBookings(buffer)).length, 400);
   } finally {
     server.close();

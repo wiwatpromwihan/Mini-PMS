@@ -1751,8 +1751,20 @@ button:disabled {
   font-size: 0.92rem;
 }
 
+.mr-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
 .mr-month-card {
   padding: 0.35rem 0.75rem;
+}
+
+.mr-export-btn {
+  min-height: 44px;
+  font-weight: 600;
 }
 
 .mr-kpi-grid {
@@ -1985,7 +1997,7 @@ button:disabled {
 
 @media (min-width: 640px) {
   .mr-insights-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

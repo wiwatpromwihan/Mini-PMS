@@ -187,6 +187,7 @@ export function MonthlyReport() {
   const [series, setSeries] = useState<Report[] | null>(null);
   const [analytics, setAnalytics] = useState<AnalyticsReport | null>(null);
   const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -273,9 +274,38 @@ export function MonthlyReport() {
     { key: 'newBookings', label: 'New Booking' },
     { key: 'cancelled', label: 'Cancelled' },
     { key: 'net', label: 'Net' },
-    { key: 'avgLos', label: 'Avg LOS (คืน)' },
-    { key: 'avgLeadTime', label: 'Avg Lead Time (วัน)' },
   ];
+
+  async function handleExportExcel() {
+    if (!current || !series) return;
+    setExporting(true);
+    setError('');
+    try {
+      const { writeMonthlyReport } = await import('./bookingWorkbook.ts');
+      const buffer = await writeMonthlyReport({
+        month,
+        current,
+        series,
+        channels: activeChannels,
+        pickup: analytics ? analytics.pickup : null,
+        previous: analytics ? analytics.previous : null,
+      });
+      const url = URL.createObjectURL(
+        new Blob([buffer], {
+          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        }),
+      );
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `mini-pms-report-${month}.xlsx`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setError('ส่งออกรายงาน Excel ไม่สำเร็จ กรุณาลองอีกครั้ง');
+    } finally {
+      setExporting(false);
+    }
+  }
 
   return (
     <div className="mr-page">
@@ -286,8 +316,18 @@ export function MonthlyReport() {
             สรุปภาพรวมรายได้ อัตราการเข้าพัก และช่องทางการจองประจำเดือน{selectedMonthLabel}
           </p>
         </div>
-        <div className="card mr-month-card">
-          <MonthNavigator month={month} onChange={setMonth} />
+        <div className="mr-header-actions">
+          <div className="card mr-month-card">
+            <MonthNavigator month={month} onChange={setMonth} />
+          </div>
+          <button
+            type="button"
+            className="btn-secondary mr-export-btn"
+            disabled={loading || exporting || !current}
+            onClick={() => void handleExportExcel()}
+          >
+            {exporting ? 'กำลังส่งออก...' : '⬇ ส่งออก Excel'}
+          </button>
         </div>
       </header>
 
@@ -327,7 +367,7 @@ export function MonthlyReport() {
                 {current.occupancy.toFixed(1)}% <small>ของห้องทั้งหมด</small>
               </strong>
               <span className="kpi-sub">
-                {current.occupied.toLocaleString('th-TH')} / {current.capacity.toLocaleString('th-TH')} ห้อง-คืน
+                ใช้ไป {current.occupied.toLocaleString('th-TH')} / {current.capacity.toLocaleString('th-TH')} ห้อง-คืน
                 {occDelta !== null ? ` (${occDelta >= 0 ? '+' : ''}${occDelta.toFixed(1)}%)` : ''}
               </span>
             </article>
@@ -520,7 +560,7 @@ export function MonthlyReport() {
                     {series.map((item) => (
                       <tr key={item.month} className={item.month === month ? 'mr-row-selected' : ''}>
                         <th scope="row">{THAI_MONTH.format(new Date(item.month + '-01T00:00:00Z'))}</th>
-                        <td>{item.occupied} / {item.capacity}</td>
+                        <td>{item.occupied.toLocaleString('th-TH')} / {item.capacity.toLocaleString('th-TH')}</td>
                         <td>{item.occupancy.toFixed(1)}%</td>
                         <td>{item.revenue.toLocaleString('th-TH')}</td>
                       </tr>
@@ -554,7 +594,7 @@ export function MonthlyReport() {
                   </tbody>
                 </table>
                 <p className="mr-card-sub mr-note">
-                  รายการที่ไม่ทราบวันสร้าง {analytics.unknownCreatedAt} รายการ · ค่าเฉลี่ยคำนวณจากการจองที่สร้างในช่วงนั้น
+                  รายการที่ไม่ทราบวันสร้าง {analytics.unknownCreatedAt} รายการ
                 </p>
               </div>
             )}
@@ -563,13 +603,6 @@ export function MonthlyReport() {
           {/* Bottom Insights Strip */}
           {analytics && (
             <section className="mr-insights-grid">
-              <div className="mr-insight-pill">
-                <span className="mr-insight-icon" aria-hidden="true">🌙</span>
-                <div>
-                  <span>วันเข้าพักเฉลี่ย (Avg LOS)</span>
-                  <strong>{numberText(analytics.pickup.avgLos)} คืน</strong>
-                </div>
-              </div>
               <div className="mr-insight-pill">
                 <span className="mr-insight-icon" aria-hidden="true">💬</span>
                 <div>
@@ -598,12 +631,26 @@ const numberText = (value:number) => value.toLocaleString('th-TH',{maximumFracti
 const dayText = (value:string) => new Intl.DateTimeFormat('th-TH-u-ca-gregory',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(value));
 const housekeepingLabels:Record<string,string> = {clean:'พร้อมเข้าพัก',dirty:'รอทำความสะอาด',legacy:'สถานะเดิมที่ยังไม่รองรับ'};
 
+const bangkokClock = () =>
+  new Intl.DateTimeFormat('th-TH', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+    timeZone: 'Asia/Bangkok',
+  }).format(new Date());
+
 export function Dashboard({ bookings, onSelectBooking }: {
   bookings: Booking[];
   onSelectBooking: (booking: Booking) => void;
 }) {
   const [data,setData]=useState<DashboardReport|null>(null);
   const [error,setError]=useState('');
+  const [clock,setClock]=useState(bangkokClock);
+  useEffect(()=>{
+    const tick=setInterval(()=>setClock(bangkokClock()),1000);
+    return ()=>clearInterval(tick);
+  },[]);
   useEffect(()=>{
     let active=true;
     async function refresh() {
@@ -618,7 +665,7 @@ export function Dashboard({ bookings, onSelectBooking }: {
     {error && <p role="alert">{error}</p>}
     {!data && !error && <p role="status">กำลังโหลดภาพรวม...</p>}
     {data && <>
-      <p className="dashboard-date">วันที่ {dayText(data.today)} · เวลาไทย · อัปเดตทุก 30 วินาที</p>
+      <p className="dashboard-date">วันที่ {dayText(data.today)} · เวลาไทย {clock} น. (อัปเดตข้อมูลทุก 30 วินาที)</p>
       <section className="kpi-grid dashboard-kpis">
         {[
           ['ห้องพร้อมขายทันที',data.ready+' ห้อง','พร้อมเข้าพักและไม่มีการจองคืนนี้'],
