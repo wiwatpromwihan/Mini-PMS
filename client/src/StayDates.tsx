@@ -32,6 +32,7 @@ export function StayDates({from,until,extendAfter,onChange}:Props) {
     <button type="button" disabled={!!extendAfter} onClick={()=>open(false)}>วันเช็คอิน<strong>{from?dateLabel.format(new Date(from)):'เลือกวันเข้า'}</strong></button>
     <button type="button" onClick={()=>open(true)}>วันเช็คเอาท์<strong>{until?dateLabel.format(new Date(until)):'เลือกวันออก'}</strong></button>
     <dialog ref={dialog} className="calendar" aria-label="เลือกช่วงเข้าพัก">
+      {!extendAfter && <div className="date-choice"><button type="button" aria-pressed={!choosingEnd} onClick={()=>setChoosingEnd(false)}>วันเช็คอิน</button><button type="button" aria-pressed={choosingEnd} onClick={()=>setChoosingEnd(true)}>วันเช็คเอาท์</button></div>}
       <h2 aria-live="polite">{choosingEnd?'เลือกวันเช็คเอาท์':'เลือกวันเช็คอิน'}</h2>
       <div className="month-nav"><button onClick={()=>setMonth(iso(monthDate(month,-1)).slice(0,7))}>เดือนก่อน</button>
         <button onClick={()=>setMonth(iso(monthDate(month,1)).slice(0,7))}>เดือนถัดไป</button></div>
